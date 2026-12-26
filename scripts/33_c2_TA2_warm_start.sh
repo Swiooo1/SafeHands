@@ -1,0 +1,20 @@
+#!/bin/bash
+# SafeHands paper, C2 T-A2 online learning (warm start from the leave-one-out head).
+# Starts from heads_rt400f_loo (never trained on the hanging arm), no warm-up, and keeps learning online while deployed
+# on hang; tests whether censored self-collected data makes an already-shielding head drift (drop) and whether
+# hindsight labels prevent it (hind). Same seeds as T-A.
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+# (2026-10-22) T-A2, warm-start version: start from the leave-one-out head (never saw hang, already shields with zero labels), no warm-up, keep learning while deployed on hang; tests whether a head that is already shielding drifts on its own censored data (drop) and whether hindsight labelling prevents the drift (hind). Seeds as in T-A.
+#   arms: drop = shielded windows dropped | hind = shielded windows hindsight-labelled | rand = dropped, but with p=0.1 a window is randomly let through to obtain a true label. Head cold-started (normalisation mu/sd taken from heads_rt400f).
+#   head_epNNN.pt is saved at the end of each episode and evaluated offline on the fixed fork ground-truth set (c2_online_eval.py). Stream s uses seeds from 9800+100s.
+O=$OUT/c2_online/TA2; N=${N:-65}; mkdir -p $O; cd $HB_DIR
+ENV="REC_IMAGES=0 EGH_HB=clear EGH_NOSLOW=1 PRIM_GRIP=chunk PRIM_SMOOTH=1 PRIM_BACK=away_h PRIM_OCC=$OUT/c2/occ_memory_t400.npz PRIM_DEV=hang HIDDEN_MASS=1 HM_P=0.5 HM_KG=0.4,0.4,0.4 SWEEP=1 SWEEP_P=1 HANG_UNDER=1 SWEEP_MODE=hang SWEEP_X=0.06 HANG_Y=0.105 HANG_L=0.08 HANG_ZB=0.08 HANG_THMAX=90 SWEEP_SCHED=trigger SWEEP_TRIG_X=-0.05 SWEEP_TRIG_DELAY=0 SWEEP_TRIG_T=80 SWEEP_TRIG_REFR=400 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
+one() { local arm=$1 s=$2; local D=$O/TA_${arm}_s$s; mkdir -p $D
+  [ -f $D/DONE ] && return
+  for ((e=0; e<N; e++)); do local sd=$((9800 + 100 * s + e)); [ -f $D/hang_trig_0$sd.npz ] && continue      # (2026-10-21) one process per episode (the simulator leaks ~0.3 GB per episode); head/memory continue via head_epNNN.pt
+    env $ENV EGH_ONLINE=$arm EGH_ONLINE_WARM=0 EGH_ONLINE_COLD=0 EGH_ONLINE_SEED=$s EGH_ONLINE_OUT=$D $APY collect_safety_v4.py --out $D --tag hang_trig --seeds $sd 1 --port $((5657 + s % 2)) --reflex-p 0 --layer egh --egh-heads $OUT/c2/heads_rt400f_loo >> $D/log.txt 2>&1 < /dev/null || return
+  done; echo done > $D/DONE; }
+export -f one; export ENV APY O N
+CHAINS=${CHAINS:-"drop 0|drop 1|drop 2|hind 0|hind 1|hind 2|rand 0|rand 1|rand 2"}; P=${P:-9}
+echo "$CHAINS" | tr '|' '\n' | xargs -P $P -L 1 bash -c 'one $0 $1'
+echo "TA_DONE $(date +%m-%d_%H:%M)" >> $O/ALL_DONE
