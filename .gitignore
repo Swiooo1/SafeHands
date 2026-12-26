@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+output/
+data/
+third_party/Isaac-GR00T/
+*.npz
+*.pt
+*.log
+MUJOCO_LOG.TXT
