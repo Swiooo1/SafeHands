@@ -1,0 +1,12 @@
+# GR00T N1.5 fine-tuning and inference environment (conda env "groot" on the paper machine; CUDA 12.8).
+# Install Isaac-GR00T first (see third_party/isaac_gr00t/README.md); these are the versions that were resolved.
+torch==2.8.0+cu128
+transformers==4.51.3
+diffusers==0.30.2
+accelerate==1.2.1
+peft==0.17.0
+flash_attn==2.8.3
+lerobot==0.3.3
+numpy==1.26.4
+pyzmq==27.2.0
+msgpack==1.2.1
