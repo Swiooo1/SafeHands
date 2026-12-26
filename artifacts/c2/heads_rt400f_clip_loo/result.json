@@ -1,0 +1,17 @@
+{
+ "door": {
+  "auc_zero_label": 0.905936407994788,
+  "n_train": 5052,
+  "n_test": 2646
+ },
+ "flap": {
+  "auc_zero_label": 0.9278145855206787,
+  "n_train": 5471,
+  "n_test": 2841
+ },
+ "hang": {
+  "auc_zero_label": 0.9680235480097957,
+  "n_train": 5547,
+  "n_test": 2226
+ }
+}
