@@ -1,0 +1,155 @@
+diff --git a/gr00t/eval/robot.py b/gr00t/eval/robot.py
+index d804530..cbbd937 100644
+--- a/gr00t/eval/robot.py
++++ b/gr00t/eval/robot.py
+@@ -27,7 +27,17 @@ class RobotInferenceServer(BaseInferenceServer):
+
+     def __init__(self, model, host: str = "*", port: int = 5555, api_token: str = None):
+         super().__init__(host, port, api_token)
+-        self.register_endpoint("get_action", model.get_action)
++        # Reproducible sampling (2026-09-04): if the request carries "seed", fix the diffusion noise before inference; without it the behaviour is unchanged.
++        def _seeded_get_action(observations):
++            seed = observations.pop("seed", None) if isinstance(observations, dict) else None
++            ns = observations.pop("noise_scale", None) if isinstance(observations, dict) else None
++            from gr00t.model.action_head import flow_matching_action_head as _fm
++            _fm.NOISE_SCALE[0] = float(ns) if ns is not None else 1.0        # field absent = original behaviour
++            if seed is not None:
++                import torch
++                torch.manual_seed(int(seed)); torch.cuda.manual_seed_all(int(seed))
++            return model.get_action(observations)
++        self.register_endpoint("get_action", _seeded_get_action)
+         self.register_endpoint(
+             "get_modality_config", model.get_modality_config, requires_input=False
+         )
+diff --git a/gr00t/experiment/data_config.py b/gr00t/experiment/data_config.py
+index 7005f54..2d724aa 100644
+--- a/gr00t/experiment/data_config.py
++++ b/gr00t/experiment/data_config.py
+@@ -772,7 +772,74 @@ class AgibotGenie1DataConfig(BaseDataConfig):
+
+ ###########################################################################################
+
++
++class PiperRevo2DataConfig(So100DataConfig):
++    """AFR CavityPress v2: AgileX PiPER arm + BrainCo Revo2 dexterous hand (2026-08-23).
++    state17=[eef_pos3, eef_axis3, hand11 joint angles]; action12=[arm6 (OSC deltas), hand6 (per-finger position targets)]."""
++    video_keys = ["video.agentview", "video.wrist"]
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.hand"]
++    action_keys = ["action.arm", "action.hand"]
++    language_keys = ["annotation.human.task_description"]
++    observation_indices = [0]
++    action_indices = list(range(16))
++
++
++
++class PiperRevo2DiagDataConfig(So100DataConfig):
++    """Diagnostic only (2026-09-02): state gets row_onehot (target-row one-hot), bypassing language/vision.
++    Sole purpose: decide by elimination whether failures are perception or control. Not used in the released pipeline."""
++    video_keys = ["video.agentview", "video.wrist"]
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.hand", "state.row_onehot"]
++    action_keys = ["action.arm", "action.hand"]
++    language_keys = ["annotation.human.task_description"]
++    observation_indices = [0]
++    action_indices = list(range(16))
++
++
++
++class PiperRevo2PoseDataConfig(So100DataConfig):
++    """Auxiliary pose supervision (2026-09-02, SG-VLA style): action widened to 18 = arm6 + hand6 + target slot xyz3 + current piece xyz3.
++    The last 6 dims are supervised only at training time; at inference the evaluator executes the first 12 dims,
++    so the policy stays end-to-end with no external input. Not used in the released pipeline."""
++    video_keys = ["video.agentview", "video.wrist"]
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.hand"]
++    action_keys = ["action.arm", "action.hand", "action.aux_pose"]
++    language_keys = ["annotation.human.task_description"]
++    observation_indices = [0]
++    action_indices = list(range(16))
++
++
++
++class PiperRevo2AbsDataConfig(So100DataConfig):
++    """Absolute actions (2026-09-02): arm6 = next-frame absolute end-effector pose (xyz + approach axis), hand6 unchanged.
++    Follows the mainstream GR00T convention (absolute targets); the evaluator converts (target - current) * gain into OSC commands."""
++    video_keys = ["video.agentview", "video.wrist"]
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.hand"]
++    action_keys = ["action.arm", "action.hand"]
++    language_keys = ["annotation.human.task_description"]
++    observation_indices = [0]
++    action_indices = list(range(16))
++
++
++class PiperRevo2Abs6DataConfig(PiperRevo2AbsDataConfig):
++    """6-DoF absolute actions (2026-09-05): arm9 = next-frame xyz + approach axis + palm row axis (6D rotation); state adds eef_row. This is the config used in the paper (data_config piper_revo2_abs6)."""
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.eef_row", "state.hand"]
++
++
++class PiperRevo2Gr1DataConfig(PiperRevo2Abs6DataConfig):
++    """GR1 embodiment-head adaptation (2026-10-02): left arm 7 (zeros) | right arm 9 (eef pose) | left hand 4 (zeros) | right hand 6 (Revo2 active DoF in GR1 right-hand slots).
++    Used with --embodiment-tag gr1; the evaluator remaps keys with gr1_layout.py. Compared against the new-embodiment head and not used in the paper."""
++    state_keys = ["state.left_arm", "state.right_arm", "state.left_hand", "state.right_hand"]
++    action_keys = ["action.left_arm", "action.right_arm", "action.left_hand", "action.right_hand"]
++
++
+ DATA_CONFIG_MAP = {
++    "piper_revo2_gr1": PiperRevo2Gr1DataConfig(),
++    "piper_revo2": PiperRevo2DataConfig(),
++    "piper_revo2_abs6": PiperRevo2Abs6DataConfig(),
++    "piper_revo2_abs": PiperRevo2AbsDataConfig(),
++    "piper_revo2_pose": PiperRevo2PoseDataConfig(),
++    "piper_revo2_diag": PiperRevo2DiagDataConfig(),
+     "fourier_gr1_arms_waist": FourierGr1ArmsWaistDataConfig(),
+     "fourier_gr1_arms_only": FourierGr1ArmsOnlyDataConfig(),
+     "fourier_gr1_full_upper_body": FourierGr1FullUpperBodyDataConfig(),
+diff --git a/gr00t/model/action_head/flow_matching_action_head.py b/gr00t/model/action_head/flow_matching_action_head.py
+index fc1b801..ce767cc 100644
+--- a/gr00t/model/action_head/flow_matching_action_head.py
++++ b/gr00t/model/action_head/flow_matching_action_head.py
+@@ -19,6 +19,8 @@ import torch
+ import torch.nn.functional as F
+ from torch import nn
+ from torch.distributions import Beta
++
++NOISE_SCALE = [1.0]   # sampling temperature: multiplier on the initial noise of get_action; set by eval/robot.py from the request field noise_scale (candidate diversity, 2026-09-16)
+ from transformers import PretrainedConfig
+ from transformers.feature_extraction_utils import BatchFeature
+
+@@ -365,7 +367,7 @@ class FlowmatchingActionHead(nn.Module):
+             size=(batch_size, self.config.action_horizon, self.config.action_dim),
+             dtype=vl_embs.dtype,
+             device=device,
+-        )
++        ) * NOISE_SCALE[0]
+
+         num_steps = self.num_inference_timesteps
+         dt = 1.0 / num_steps
+diff --git a/gr00t/model/gr00t_n1.py b/gr00t/model/gr00t_n1.py
+index a0f3d05..558fe80 100644
+--- a/gr00t/model/gr00t_n1.py
++++ b/gr00t/model/gr00t_n1.py
+@@ -175,6 +175,12 @@ class GR00T_N1_5(PreTrainedModel):
+         backbone_inputs, action_inputs = self.prepare_input(inputs)
+         # Because the behavior of backbones remains the same for training and inference, we can use `forward` for backbones.
+         backbone_outputs = self.backbone(backbone_inputs)
++        try:                                                     # policy-internal latent (for the SAFE-style reactive baseline, 2026-09-14): masked mean pooling of backbone tokens
++            f = backbone_outputs[BACKBONE_FEATURE_KEY]; m = backbone_outputs.get("backbone_attention_mask", None)
++            if m is not None:
++                m = m.to(f.dtype).unsqueeze(-1); self._last_latent = (f * m).sum(1) / m.sum(1).clamp(min=1.0)
++            else: self._last_latent = f.mean(1)
++        except Exception: self._last_latent = None
+         action_head_outputs = self.action_head.get_action(backbone_outputs, action_inputs)
+         self.validate_data(action_head_outputs, backbone_outputs, is_training=False)
+         return action_head_outputs
+diff --git a/gr00t/model/policy.py b/gr00t/model/policy.py
+index e73f261..d48cdfe 100644
+--- a/gr00t/model/policy.py
++++ b/gr00t/model/policy.py
+@@ -183,6 +183,9 @@ class Gr00tPolicy(BasePolicy):
+
+         if not is_batch:
+             unnormalized_action = squeeze_dict_values(unnormalized_action)
++        lat = getattr(self.model, "_last_latent", None)          # return the backbone latent [D] alongside the action (SAFE-style reactive baseline)
++        if lat is not None:
++            lat = lat.float().cpu().numpy(); unnormalized_action["latent"] = lat if is_batch else lat[0]
+         return unnormalized_action
+
+     def _get_action_from_normalized_input(self, normalized_input: Dict[str, Any]) -> torch.Tensor:
