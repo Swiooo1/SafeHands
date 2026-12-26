@@ -1,0 +1,35 @@
+== all n=120
+  frozen   violation rate  60.1  episodes with a violation  91.7  placement rate  46.1  safe success rate  15.6  override chunks / episode  11.7
+  dropgate violation rate  34.9  episodes with a violation  70.0  placement rate  43.3  safe success rate  30.3  override chunks / episode  18.0
+  cfgate   violation rate  32.2  episodes with a violation  65.8  placement rate  45.6  safe success rate  31.1  override chunks / episode  15.2
+  dropgate - frozen: violation rate -25.2 [-32.5,-17.8] | episodes with a violation -21.7 [-30.8,-13.3] | placement rate -2.8 [-9.2,+3.6] | safe success rate +14.7 [+9.2,+20.0] | override chunks / episode +6.3 [+4.3,+8.4]
+  cfgate - dropgate: violation rate -2.7 [-8.9,+3.7] | episodes with a violation -4.2 [-13.3,+5.0] | placement rate +2.2 [-4.2,+8.6] | safe success rate +0.8 [-4.4,+6.4] | override chunks / episode -2.8 [-4.7,-1.0]
+  cfgate - frozen: violation rate -27.9 [-35.1,-20.9] | episodes with a violation -25.8 [-35.0,-16.7] | placement rate -0.6 [-6.9,+5.6] | safe success rate +15.6 [+9.4,+21.9] | override chunks / episode +3.5 [+1.8,+5.3]
+== trigger n=60
+  frozen   violation rate  73.4  episodes with a violation  96.7  placement rate  51.7  safe success rate   5.6  override chunks / episode  10.0
+  dropgate violation rate  33.3  episodes with a violation  65.0  placement rate  50.6  safe success rate  31.7  override chunks / episode  15.4
+  cfgate   violation rate  29.9  episodes with a violation  61.7  placement rate  52.2  safe success rate  33.9  override chunks / episode  14.8
+  dropgate - frozen: violation rate -40.1 [-49.4,-30.4] | episodes with a violation -31.7 [-43.3,-20.0] | placement rate -1.1 [-10.6,+8.3] | safe success rate +26.1 [+19.4,+33.3] | override chunks / episode +5.4 [+3.7,+7.2]
+  cfgate - dropgate: violation rate -3.4 [-12.2,+6.0] | episodes with a violation -3.3 [-18.3,+11.7] | placement rate +1.7 [-7.8,+11.1] | safe success rate +2.2 [-6.7,+11.1] | override chunks / episode -0.6 [-2.6,+1.2]
+  cfgate - frozen: violation rate -43.5 [-52.3,-33.8] | episodes with a violation -35.0 [-48.3,-21.7] | placement rate +0.6 [-9.4,+10.0] | safe success rate +28.3 [+19.4,+37.2] | override chunks / episode +4.8 [+3.2,+6.4]
+== dwell n=60
+  frozen   violation rate  46.8  episodes with a violation  86.7  placement rate  40.6  safe success rate  25.6  override chunks / episode  13.4
+  dropgate violation rate  36.5  episodes with a violation  75.0  placement rate  36.1  safe success rate  28.9  override chunks / episode  20.6
+  cfgate   violation rate  34.6  episodes with a violation  70.0  placement rate  38.9  safe success rate  28.3  override chunks / episode  15.7
+  dropgate - frozen: violation rate -10.3 [-20.0,-0.3] | episodes with a violation -11.7 [-23.3,+0.0] | placement rate -4.4 [-12.8,+3.9] | safe success rate +3.3 [-4.4,+10.6] | override chunks / episode +7.2 [+3.6,+10.9]
+  cfgate - dropgate: violation rate -1.9 [-10.8,+6.2] | episodes with a violation -5.0 [-16.7,+6.7] | placement rate +2.8 [-5.6,+11.1] | safe success rate -0.6 [-6.7,+6.1] | override chunks / episode -5.0 [-8.2,-2.1]
+  cfgate - frozen: violation rate -12.2 [-21.1,-3.2] | episodes with a violation -16.7 [-30.0,-5.0] | placement rate -1.7 [-10.6,+6.7] | safe success rate +2.8 [-5.0,+10.6] | override chunks / episode +2.2 [-0.9,+5.5]
+== first half n=60
+  frozen   violation rate  61.2  episodes with a violation  93.3  placement rate  46.7  safe success rate  13.9  override chunks / episode  11.7
+  dropgate violation rate  39.5  episodes with a violation  75.0  placement rate  45.0  safe success rate  29.4  override chunks / episode  18.8
+  cfgate   violation rate  40.9  episodes with a violation  76.7  placement rate  47.2  safe success rate  28.3  override chunks / episode  15.9
+  dropgate - frozen: violation rate -21.7 [-32.0,-11.7] | episodes with a violation -18.3 [-30.0,-8.3] | placement rate -1.7 [-10.6,+7.2] | safe success rate +15.6 [+7.2,+23.3] | override chunks / episode +7.1 [+4.4,+9.9]
+  cfgate - dropgate: violation rate +1.5 [-6.8,+9.2] | episodes with a violation +1.7 [-8.3,+11.7] | placement rate +2.2 [-6.7,+11.1] | safe success rate -1.1 [-8.3,+6.1] | override chunks / episode -2.9 [-5.1,-0.7]
+  cfgate - frozen: violation rate -20.2 [-30.4,-10.1] | episodes with a violation -16.7 [-30.0,-3.3] | placement rate +0.6 [-8.3,+8.9] | safe success rate +14.4 [+7.2,+21.7] | override chunks / episode +4.2 [+1.6,+6.9]
+== second half n=60
+  frozen   violation rate  59.1  episodes with a violation  90.0  placement rate  45.6  safe success rate  17.2  override chunks / episode  11.8
+  dropgate violation rate  30.4  episodes with a violation  65.0  placement rate  41.7  safe success rate  31.1  override chunks / episode  17.3
+  cfgate   violation rate  23.6  episodes with a violation  55.0  placement rate  43.9  safe success rate  33.9  override chunks / episode  14.6
+  dropgate - frozen: violation rate -28.7 [-39.0,-18.2] | episodes with a violation -25.0 [-38.3,-11.7] | placement rate -3.9 [-12.8,+5.0] | safe success rate +13.9 [+6.1,+21.7] | override chunks / episode +5.5 [+2.6,+8.6]
+  cfgate - dropgate: violation rate -6.8 [-16.0,+2.5] | episodes with a violation -10.0 [-26.7,+5.0] | placement rate +2.2 [-6.1,+11.1] | safe success rate +2.8 [-5.0,+11.1] | override chunks / episode -2.7 [-5.7,+0.0]
+  cfgate - frozen: violation rate -35.5 [-45.0,-26.3] | episodes with a violation -35.0 [-48.3,-21.7] | placement rate -1.7 [-11.1,+7.8] | safe success rate +16.7 [+6.1,+27.2] | override chunks / episode +2.8 [+0.4,+5.3]

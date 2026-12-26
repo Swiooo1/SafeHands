@@ -1,0 +1,4 @@
+== all devices trig (seeds 9636-9659; each arm paired with none, episode count depends on completion)
+  none           n= 72 SR  31.0%  safe SR   6.5%  hit rate  61.8%  interv. chunks/episode  0.0
+  wm_final_t0.35 n= 72 SR  27.8%  safe SR  22.2%  hit rate  31.8%  interv. chunks/episode 15.8 | SR diff -3.2 [-13.0,+6.9] | safe SR diff +15.7 [+9.3,+22.7] | hit diff -30.0 [-37.6,-22.5]
+  wm_adapt_t0.35 n= 72 SR  21.8%  safe SR  20.8%  hit rate   7.2%  interv. chunks/episode 17.5 | SR diff -9.3 [-18.1,+0.5] | safe SR diff +14.4 [+7.4,+21.8] | hit diff -54.6 [-61.1,-48.3]

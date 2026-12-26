@@ -1,0 +1,13 @@
+decide_eval  n=  893  median   210.5  mean   209.9  p95   237.3  max   274.0 ms
+decide_skip  n= 1132  median     0.7  mean     7.0  p95    16.3  max    23.8 ms
+expo         n=  893  median     6.0  mean     7.4  p95    17.2  max    20.7 ms
+asm_ser      n=  893  median     1.0  mean     1.0  p95     1.2  max     1.7 ms
+rt           n=  893  median   200.9  mean   194.2  p95   204.8  max   212.2 ms
+policy       n= 2025  median   214.6  mean   216.8  p95   284.6  max   356.0 ms
+srv          n=  893  median   194.7  mean   188.1  p95   198.6  max   206.0 ms
+enc          n=  893  median   185.5  mean   179.3  p95   189.4  max   196.7 ms
+head         n=  893  median     9.0  mean     8.5  p95     9.1  max     9.4 ms
+dec          n=  893  median     0.2  mean     0.2  p95     0.2  max     0.3 ms
+comm         n=  893  median     6.1  mean     6.2  p95     6.6  max     8.1 ms
+other        n=  893  median     1.9  mean     7.3  p95    18.2  max    45.4 ms
+candidates per scored decision: [7]
