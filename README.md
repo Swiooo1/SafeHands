@@ -171,7 +171,7 @@ All python entry points are run from `safehands/` (they import each other by fil
    `wm_rt_server.py --port 5670`, add `EGH_WM=5670`, and use `PRIM_OCC=$OUT/c2/occ_memory_t400_clip.npz
    --egh-heads $OUT/c2/heads_rt400f_clip --egh-tau 0.35` (exact settings in
    `scripts/47_c1_world_model_closed_loop.sh`; the world-model weights under `$OUT/wm_retest/runs/`
-   come from scripts 42-44 or from the separately released model package).
+   come from scripts 42-44; a model package will be released upon acceptance).
 3. **Deployment-time learning** (exposure-only variant) adds `EGH_ONLINE=cf EGH_ONLINE_COLD=0 EGH_ONLINE_LR=1e-4
    EGH_ONLINE_STEPS=100 EGH_ONLINE_LWF=1 EGH_CF_MAX=12 EGH_CF_PORT=<port> EGH_ONLINE_OUT=<dir>`
    and runs episodes sequentially so each episode warm-starts from `head_epNNN.pt` of the previous one
@@ -215,7 +215,14 @@ files). `real/` contains everything that ran on the robot: the closed-loop runne
 and LeRobot export, the fine-tuning chain of the frozen policy, and the deployment-learning scripts (online
 readout head and offline evaluation). The shield and the world-model server are the same code
 as in simulation. `docs/REAL_ROBOT.md` gives the hardware, wiring, calibration, protocol and
-commands. Demonstrations and experiment logs are released separately as a dataset.
+commands.
+
+## Data and models
+
+This repository contains the code, the documentation and the result tables. The real-robot
+recordings and logs, the demonstrations and the trained checkpoints (policy, world model,
+readouts) will be released upon acceptance. Until then, `docs/REPRODUCE.md` lists the
+scripts that regenerate the simulation data, models and results.
 
 ## License
 
