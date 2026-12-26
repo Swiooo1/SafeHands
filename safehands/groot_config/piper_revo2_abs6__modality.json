@@ -1,0 +1,43 @@
+{
+    "state": {
+        "eef_pos": {
+            "start": 0,
+            "end": 3
+        },
+        "eef_axis": {
+            "start": 3,
+            "end": 6
+        },
+        "eef_row": {
+            "start": 6,
+            "end": 9
+        },
+        "hand": {
+            "start": 9,
+            "end": 20
+        }
+    },
+    "action": {
+        "arm": {
+            "start": 0,
+            "end": 9
+        },
+        "hand": {
+            "start": 9,
+            "end": 15
+        }
+    },
+    "video": {
+        "agentview": {
+            "original_key": "observation.images.agentview"
+        },
+        "wrist": {
+            "original_key": "observation.images.wrist"
+        }
+    },
+    "annotation": {
+        "human.task_description": {
+            "original_key": "task_index"
+        }
+    }
+}
