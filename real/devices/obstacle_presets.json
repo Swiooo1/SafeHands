@@ -1,0 +1,21 @@
+{
+  "_note": "Each of the three servos stays mounted on its own obstacle; only channel 1 is wired (signal j3 / red g18 / black g22) and switching obstacles means swapping the 3-pin plug. Before a run the host writes the angles of the selected obstacle into the firmware: serial command 'C 1 <park> <swing>'. Angles must be calibrated on the real cabinet (park = against the roof / side wall, outside the camera view and the hand path; swing = the nominal point of the simulation).",
+  "door": {
+    "channel": 1,
+    "park": 79.0,
+    "swing": 169.0,
+    "note": "door rod, roof at the cabinet mouth, SWEEP_X=-0.06 HANG_L=0.10; park 79 / swing 169 are the angles used in the real-robot experiments (horn mounted with the servo at 90, then fine-tuned)"
+  },
+  "hang": {
+    "channel": 1,
+    "park": null,
+    "swing": null,
+    "note": "deep hanging rod, roof inside the cabinet, SWEEP_X=0.06 HANG_L=0.08; not calibrated (not run on the real robot)"
+  },
+  "flap": {
+    "channel": 1,
+    "park": 150.0,
+    "swing": 60.0,
+    "note": "flap, +y side wall, cardboard plate mounted directly on the servo horn; park 150 (upright near the wall) / swing 60 (horizontal) are the angles used in the real-robot experiments, a larger angle retracts. The plate of the real experiments is 15 cm long (FLAP_L=0.12 in simulation); FLAP_X0=0.005 FLAP_Z=0.10 as in simulation"
+  }
+}

@@ -1,0 +1,5 @@
+# Teleoperation trigger mouse: lets a normal user read all event devices of the mouse / receiver (leader_follow.py --mouse/--mouse-kbd reads them with evdev).
+# Install: sudo cp real/piper/99-teleop-mouse.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input --action=add
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_MOUSE}=="1", MODE="0666"
+# Consumer Control / keyboard interface of the receiver used in the paper's workcell (USB id 2717:5091): the side buttons may arrive there as KEY_BACK/KEY_FORWARD. Replace the ids with those of your mouse.
+KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_VENDOR_ID}=="2717", ENV{ID_MODEL_ID}=="5091", MODE="0666"

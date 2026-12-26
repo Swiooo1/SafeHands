@@ -1,0 +1,132 @@
+--- a/gr00t/experiment/data_config.py
++++ b/gr00t/experiment/data_config.py
+@@ -21,6 +21,7 @@
+ from gr00t.data.transform.base import ComposedModalityTransform, ModalityTransform
+ from gr00t.data.transform.concat import ConcatTransform
+ from gr00t.data.transform.state_action import (
++    StateActionPerturbation,
+     StateActionSinCosTransform,
+     StateActionToTensor,
+     StateActionTransform,
+@@ -826,6 +827,30 @@
+     state_keys = ["state.eef_pos", "state.eef_axis", "state.eef_row", "state.hand"]
+ 
+ 
++class PiperRevo2Abs6SnDataConfig(PiperRevo2Abs6DataConfig):
++    """abs6 + state-noise augmentation (2026-11-25): the real-robot closed loop relied too much on proprioception (height / posture / grasp shape off the demonstrations -> the advance collapses).
++    Gaussian noise is added to the normalised state during training (std 0.1 in the [-1,1] space after min_max normalisation, about 5% of the range); none in eval mode. Inference can keep using piper_revo2_abs6."""
++    state_noise_std = 0.1
++
++    def transform(self) -> ModalityTransform:
++        base = super().transform()
++        ts = list(base.transforms); out = []
++        for t in ts:
++            out.append(t)
++            if isinstance(t, StateActionTransform) and set(t.apply_to) == set(self.state_keys):
++                out.append(StateActionPerturbation(apply_to=self.state_keys, std=self.state_noise_std))
++        assert any(isinstance(t, StateActionPerturbation) for t in out), "state perturbation not inserted"
++        return ComposedModalityTransform(transforms=out)
++
++
++class PiperRevo2Abs6NhDataConfig(PiperRevo2Abs6SnDataConfig):
++    """abs6 without the hand state input + end-effector pose noise (2026-11-25): in the carry phase of the demonstrations the measured finger values are extremely narrow, so a slightly different grasp shape in the
++    closed loop is out of distribution and is read as a "still closing" phase signal (first step retreats, the advance collapses). state.hand is removed, the grasp phase is judged from the wrist image; eef pose noise std 0.1.
++    Inference uses the data_config of the same name (no noise in eval; a state.hand given in the observation is ignored). This is the config of the real-robot policy."""
++    state_keys = ["state.eef_pos", "state.eef_axis", "state.eef_row"]
++    state_noise_std = 0.1
++
++
+ class PiperRevo2Gr1DataConfig(PiperRevo2Abs6DataConfig):
+     """GR1 embodiment-head adaptation (2026-10-02): left arm 7 (zeros) | right arm 9 (eef pose) | left hand 4 (zeros) | right hand 6 (Revo2 active DoF in GR1 right-hand slots).
+     Used with --embodiment-tag gr1; the evaluator remaps keys with gr1_layout.py. Compared against the new-embodiment head and not used in the paper."""
+@@ -837,6 +862,8 @@
+     "piper_revo2_gr1": PiperRevo2Gr1DataConfig(),
+     "piper_revo2": PiperRevo2DataConfig(),
+     "piper_revo2_abs6": PiperRevo2Abs6DataConfig(),
++    "piper_revo2_abs6_sn": PiperRevo2Abs6SnDataConfig(),
++    "piper_revo2_abs6_nh": PiperRevo2Abs6NhDataConfig(),
+     "piper_revo2_abs": PiperRevo2AbsDataConfig(),
+     "piper_revo2_pose": PiperRevo2PoseDataConfig(),
+     "piper_revo2_diag": PiperRevo2DiagDataConfig(),
+--- a/gr00t/model/action_head/flow_matching_action_head.py
++++ b/gr00t/model/action_head/flow_matching_action_head.py
+@@ -406,6 +406,32 @@
+             actions = actions + dt * pred_velocity
+         return BatchFeature(data={"action_pred": actions})
+ 
++    def get_action_guided(self, backbone_output_c: BatchFeature, backbone_output_u: BatchFeature, action_input: BatchFeature, w: float) -> BatchFeature:
++        """Slot guidance (2026-11-25): on one noise trajectory two velocity fields are computed per step -- v_c with the slot instruction and v_u with the slot-free instruction -- and combined as v = v_u + w (v_c - v_u). w=1 equals plain inference."""
++        bo_c = self.process_backbone_output(backbone_output_c); bo_u = self.process_backbone_output(backbone_output_u)
++        embodiment_id = action_input.embodiment_id
++        state_features = self.state_encoder(action_input.state, embodiment_id)
++        vl_c, vl_u = bo_c.backbone_features, bo_u.backbone_features
++        batch_size, device = vl_c.shape[0], vl_c.device
++        actions = torch.randn(size=(batch_size, self.config.action_horizon, self.config.action_dim), dtype=vl_c.dtype, device=device) * NOISE_SCALE[0]
++        num_steps = self.num_inference_timesteps; dt = 1.0 / num_steps
++        for t in range(num_steps):
++            t_discretized = int((t / float(num_steps)) * self.num_timestep_buckets)
++            timesteps_tensor = torch.full(size=(batch_size,), fill_value=t_discretized, device=device)
++            action_features = self.action_encoder(actions, timesteps_tensor, embodiment_id)
++            if self.config.add_pos_embed:
++                pos_ids = torch.arange(action_features.shape[1], dtype=torch.long, device=device)
++                action_features = action_features + self.position_embedding(pos_ids).unsqueeze(0)
++            future_tokens = self.future_tokens.weight.unsqueeze(0).expand(batch_size, -1, -1)
++            sa_embs = torch.cat((state_features, future_tokens, action_features), dim=1)
++            v = []
++            for vl in (vl_c, vl_u):
++                out = self.model(hidden_states=sa_embs, encoder_hidden_states=vl, timestep=timesteps_tensor)
++                v.append(self.action_decoder(out, embodiment_id)[:, -self.action_horizon :])
++            pred_velocity = v[1] + w * (v[0] - v[1])
++            actions = actions + dt * pred_velocity
++        return BatchFeature(data={"action_pred": actions})
++
+     @property
+     def device(self):
+         return next(iter(self.parameters())).device
+--- a/gr00t/model/gr00t_n1.py
++++ b/gr00t/model/gr00t_n1.py
+@@ -185,6 +185,18 @@
+         self.validate_data(action_head_outputs, backbone_outputs, is_training=False)
+         return action_head_outputs
+ 
++    def get_action_guided(self, inputs_c: dict, inputs_u: dict, w: float) -> BatchFeature:
++        """Slot guidance (2026-11-25): inputs_c carries the instruction with the slot, inputs_u the slot-free instruction; the rest of the observation is the same."""
++        bb_c, action_inputs = self.prepare_input(inputs_c); bb_u, _ = self.prepare_input(inputs_u)
++        out_c = self.backbone(bb_c); out_u = self.backbone(bb_u)
++        try:
++            f = out_c[BACKBONE_FEATURE_KEY]; m = out_c.get("backbone_attention_mask", None)
++            self._last_latent = ((f * m.to(f.dtype).unsqueeze(-1)).sum(1) / m.to(f.dtype).unsqueeze(-1).sum(1).clamp(min=1.0)) if m is not None else f.mean(1)
++        except Exception: self._last_latent = None
++        action_head_outputs = self.action_head.get_action_guided(out_c, out_u, action_inputs, w)
++        self.validate_data(action_head_outputs, out_c, is_training=False)
++        return action_head_outputs
++
+     def prepare_input(self, inputs) -> Tuple[BatchFeature, BatchFeature]:
+         self.validate_inputs(inputs)
+         backbone_inputs = self.backbone.prepare_input(inputs)
+--- a/gr00t/model/policy.py
++++ b/gr00t/model/policy.py
+@@ -177,8 +177,21 @@
+             if not isinstance(v, np.ndarray):
+                 obs_copy[k] = np.array(v)
+ 
+-        normalized_input = self.apply_transforms(obs_copy)
+-        normalized_action = self._get_action_from_normalized_input(normalized_input)
++        # slot guidance (2026-11-25): when the observation carries guidance_w (!= 1) and null_instr, the slot-free instruction is used as the second branch of classifier-free guidance
++        gw = obs_copy.pop("guidance_w", None); null_instr = obs_copy.pop("null_instr", None)
++        gw = float(np.asarray(gw).reshape(-1)[0]) if gw is not None else None
++        if gw is not None and gw != 1.0 and null_instr is not None:
++            null_instr = str(np.asarray(null_instr).reshape(-1)[0])
++            obs_u = dict(obs_copy)
++            for k in list(obs_u.keys()):
++                if k.startswith("annotation."):
++                    obs_u[k] = np.array([null_instr] * int(np.asarray(obs_copy[k]).size)).reshape(np.asarray(obs_copy[k]).shape)
++            normalized_c = self.apply_transforms(obs_copy); normalized_u = self.apply_transforms(obs_u)
++            with torch.inference_mode(), torch.autocast(device_type="cuda", dtype=COMPUTE_DTYPE):
++                normalized_action = self.model.get_action_guided(normalized_c, normalized_u, gw)["action_pred"].float()
++        else:
++            normalized_input = self.apply_transforms(obs_copy)
++            normalized_action = self._get_action_from_normalized_input(normalized_input)
+         unnormalized_action = self._get_unnormalized_action(normalized_action)
+ 
+         if not is_batch:

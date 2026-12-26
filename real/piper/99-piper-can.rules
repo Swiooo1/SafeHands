@@ -1,0 +1,3 @@
+# Brings a gs_usb (candleLight) CAN adapter up at 1 Mbps automatically when it is plugged in (PiPER).
+# Install (once): sudo cp real/piper/99-piper-can.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="can*", RUN+="/bin/sh -c '/sbin/ip link set %k type can bitrate 1000000; /sbin/ip link set %k txqueuelen 1000; /sbin/ip link set %k up'"
